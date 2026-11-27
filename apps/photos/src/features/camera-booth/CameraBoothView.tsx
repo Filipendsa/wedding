@@ -4,7 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { RefreshCw, X, Sparkles, AlertCircle, Image as ImageIcon } from 'lucide-react';
 import { PhotoFrameStyle, PhotoStampMetadata } from '@wending/domain';
-import { WEDDING_DETAILS, WEDDING_MISSIONS } from '@wending/utils';
+import {
+  classifyWeddingCameraError,
+  sendObservatoryClientBeacon,
+  WEDDING_DETAILS,
+  WEDDING_MISSIONS,
+} from '@wending/utils';
 import { getCameraStream } from '../../infrastructure/camera/CameraStrategies';
 import { photosContainer } from '../../infrastructure/container';
 import { sessionPhotoDraftStore } from '../../infrastructure/persistence/SessionPhotoDraftStore';
@@ -62,8 +67,14 @@ export function CameraBoothView() {
           videoRef.current.srcObject = newStream;
           videoRef.current.play().catch(console.error);
         }
-      } catch {
+      } catch (err) {
         if (!isCancelled) {
+          sendObservatoryClientBeacon(
+            'wedding-photos',
+            'ux_diagnostic',
+            '/photos/camera',
+            classifyWeddingCameraError(err)
+          );
           setErrorMessage(
             'Não foi possível abrir a câmera ao vivo. Você pode tirar ou escolher uma foto usando o botão abaixo.'
           );

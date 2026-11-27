@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
+import { ObservatoryBridge } from '../components/ObservatoryBridge';
 
 export const metadata: Metadata = {
   title: 'Photo Booth • Casamento de Isa & Vini',
@@ -24,7 +25,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        <ObservatoryBridge service="wedding-photos" />
+        {children}
+      </body>
     </html>
   );
 }

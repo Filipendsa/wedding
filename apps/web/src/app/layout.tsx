@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import '../styles/globals.css';
+import { ObservatoryBridge } from '../components/ObservatoryBridge';
 
 export const metadata: Metadata = {
   title: 'Casamento de Isabelle & Vinícius • Convite & Painel do Convidado',
@@ -10,7 +11,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        <ObservatoryBridge service="wedding-web" />
+        {children}
+      </body>
     </html>
   );
 }
