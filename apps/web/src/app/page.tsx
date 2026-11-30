@@ -7,7 +7,7 @@ import { StorySection } from '../features/wedding-story/StorySection';
 import { PhotoBoothCtaSection } from '../features/wedding-story/PhotoBoothCtaSection';
 import { GiftsCatalogSection } from '../features/gifts-checkout/GiftsCatalogSection';
 import { RsvpSection } from '../features/rsvp/RsvpSection';
-import { WEDDING_DETAILS } from '@wending/utils';
+import { WEDDING_DETAILS, buildYesodePoweredByUrl } from '@wending/utils';
 
 export default function WeddingHomePage() {
   return (
@@ -64,6 +64,30 @@ export default function WeddingHomePage() {
           </p>
           <p style={{ fontSize: '12px', color: 'rgba(251, 249, 245, 0.6)' }}>
             Celebração cristã 100% sem álcool • Feito com carinho para nossa família, igreja e amigos
+          </p>
+          <p
+            style={{
+              marginTop: '14px',
+              paddingTop: '12px',
+              borderTop: '1px solid rgba(223, 213, 198, 0.16)',
+              fontSize: '11.5px',
+              color: 'rgba(251, 249, 245, 0.56)',
+            }}
+          >
+            Powered by{' '}
+            <a
+              href={buildYesodePoweredByUrl('wedding-web', 'footer')}
+              target="_blank"
+              rel="noopener"
+              style={{
+                color: '#DFD5C6',
+                fontWeight: 600,
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+              }}
+            >
+              Yesode
+            </a>
           </p>
         </div>
       </footer>

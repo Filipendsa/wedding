@@ -10,6 +10,28 @@ export interface WeddingObservatoryErrorPayload {
 }
 
 const DEFAULT_COLLECT_URL = 'https://yesode.com/api/observatory/collect';
+const DEFAULT_YESODE_URL = 'https://yesode.com';
+
+export function buildYesodePoweredByUrl(
+  service: WeddingServiceSlug,
+  placement: 'footer' | 'lobby' = 'footer'
+): string {
+  const base =
+    (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_YESODE_URL) ||
+    DEFAULT_YESODE_URL;
+  const ref = `powered_by_${service.replace(/-/g, '_')}`;
+  try {
+    const url = new URL(base);
+    url.searchParams.set('utm_source', service);
+    url.searchParams.set('utm_medium', 'powered_by');
+    url.searchParams.set('utm_campaign', placement);
+    url.searchParams.set('ref', ref);
+    return url.toString();
+  } catch {
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}utm_source=${service}&utm_medium=powered_by&utm_campaign=${placement}&ref=${ref}`;
+  }
+}
 
 function isObservatoryEnabled(): boolean {
   if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_OBSERVATORY_ENABLED === 'false') {

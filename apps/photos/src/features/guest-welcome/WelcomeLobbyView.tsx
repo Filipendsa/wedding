@@ -23,7 +23,7 @@ import {
   ProgressBar,
   ShinyText,
 } from '@wending/ui';
-import { WEDDING_DETAILS } from '@wending/utils';
+import { WEDDING_DETAILS, buildYesodePoweredByUrl } from '@wending/utils';
 import { photosContainer } from '../../infrastructure/container';
 import { PhotoBoothDock } from '../shared/PhotoBoothDock';
 import { GuestIdentificationModal } from './GuestIdentificationModal';
@@ -293,6 +293,30 @@ export function WelcomeLobbyView() {
             <span style={{ fontSize: '11.5px', color: '#6E655F' }}>Ver e baixar fotos</span>
           </Link>
         </div>
+
+        <p
+          style={{
+            marginTop: '18px',
+            textAlign: 'center',
+            fontSize: '11.5px',
+            color: '#8C817A',
+          }}
+        >
+          Powered by{' '}
+          <a
+            href={buildYesodePoweredByUrl('wedding-photos', 'lobby')}
+            target="_blank"
+            rel="noopener"
+            style={{
+              color: '#5A6346',
+              fontWeight: 600,
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+            }}
+          >
+            Yesode
+          </a>
+        </p>
       </div>
 
       <PhotoBoothDock
