@@ -12,6 +12,74 @@ export interface WeddingObservatoryErrorPayload {
 const DEFAULT_COLLECT_URL = 'https://yesode.com/api/observatory/collect';
 const DEFAULT_YESODE_URL = 'https://yesode.com';
 
+const pendingTokenByService = new Map<WeddingServiceSlug, Promise<string | null>>();
+const recentWeddingErrors = new Map<string, number>();
+
+function scheduleIdle(fn: () => void): void {
+  if (typeof window === 'undefined') return;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+  if (typeof ric === 'function') {
+    ric(fn, { timeout: 1500 });
+  } else {
+    setTimeout(fn, 0);
+  }
+}
+
+async function getWeddingCollectToken(service: WeddingServiceSlug): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const storageKey = `yesode_obs_ct_${service}`;
+  try {
+    const raw = window.sessionStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
+      if (parsed.token && typeof parsed.expiresAt === 'number' && parsed.expiresAt - Date.now() > 60_000) {
+        return parsed.token;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  const existing = pendingTokenByService.get(service);
+  if (existing) return existing;
+
+  const url = getCollectUrl();
+  const req = fetch(`${url}?service=${encodeURIComponent(service)}`, {
+    method: 'GET',
+    credentials: 'omit',
+  })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = (await res.json()) as { token?: string; expiresAt?: number };
+      if (!data?.token || !data?.expiresAt) return null;
+      try {
+        window.sessionStorage.setItem(storageKey, JSON.stringify(data));
+      } catch {
+        // ignore storage quota errors
+      }
+      return data.token;
+    })
+    .catch(() => null)
+    .finally(() => {
+      pendingTokenByService.delete(service);
+    });
+
+  pendingTokenByService.set(service, req);
+  return req;
+}
+
+function isDuplicateWeddingError(key: string): boolean {
+  const now = Date.now();
+  const prev = recentWeddingErrors.get(key);
+  if (prev && now - prev < 60_000) return true;
+  if (recentWeddingErrors.size >= 20) {
+    const firstKey = recentWeddingErrors.keys().next().value;
+    if (firstKey) recentWeddingErrors.delete(firstKey);
+  }
+  recentWeddingErrors.set(key, now);
+  return false;
+}
+
 export function buildYesodePoweredByUrl(
   service: WeddingServiceSlug,
   placement: 'footer' | 'lobby' = 'footer'
@@ -54,35 +122,50 @@ export function sendObservatoryClientBeacon(
   error?: WeddingObservatoryErrorPayload
 ): void {
   if (!isObservatoryEnabled() || typeof window === 'undefined') return;
-  try {
-    const body = JSON.stringify({
-      service,
-      kind,
-      route,
-      referrer: document.referrer || null,
-      environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-      release: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || null,
-      ...(error ? { error } : {}),
-    });
-
-    if (body.length > 7800) return;
-
-    const url = getCollectUrl();
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-      if (navigator.sendBeacon(url, blob)) return;
-    }
-
-    fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-      credentials: 'omit',
-    }).catch(() => {});
-  } catch {
-    // Fail-safe: never impact guest experience
+  if (kind !== 'pageview' && error) {
+    const errKey = `${service}:${error.name || 'Error'}:${error.message.slice(0, 80)}:${route}`;
+    if (isDuplicateWeddingError(errKey)) return;
   }
+
+  scheduleIdle(() => {
+    getWeddingCollectToken(service)
+      .then((token) => {
+        if (!token) return;
+        const sanitizedError = error
+          ? {
+              ...error,
+              stack: error.stack ? error.stack.slice(0, 1500) : null,
+            }
+          : undefined;
+        const body = JSON.stringify({
+          service,
+          kind,
+          route,
+          token,
+          referrer: document.referrer || null,
+          environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
+          release: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || null,
+          ...(sanitizedError ? { error: sanitizedError } : {}),
+        });
+
+        if (body.length > 5800) return;
+
+        const url = getCollectUrl();
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
+          if (navigator.sendBeacon(url, blob)) return;
+        }
+
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+          credentials: 'omit',
+        }).catch(() => {});
+      })
+      .catch(() => {});
+  });
 }
 
 export function classifyWeddingCameraError(err: unknown): WeddingObservatoryErrorPayload {
