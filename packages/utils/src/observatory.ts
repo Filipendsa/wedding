@@ -152,23 +152,36 @@ function timingSafeHexEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function verifyObservatoryHmacHeaders(
+export type WeddingHmacFailureCode =
+  | 'hmac_secret_not_configured'
+  | 'timestamp_expired'
+  | 'invalid_nonce'
+  | 'invalid_signature_format'
+  | 'signature_mismatch';
+
+export async function verifyObservatoryHmacHeadersDetailed(
   headers: Headers,
   secret: string | undefined
-): Promise<boolean> {
-  if (!secret) return false;
+): Promise<{ ok: true } | { ok: false; code: WeddingHmacFailureCode }> {
+  if (!secret || !secret.trim()) {
+    return { ok: false, code: 'hmac_secret_not_configured' };
+  }
   const tsRaw = headers.get('x-observatory-timestamp') || '';
   const nonce = headers.get('x-observatory-nonce') || '';
   const sigRaw = headers.get('x-observatory-signature') || '';
   const ts = Number.parseInt(tsRaw, 10);
 
   if (!Number.isFinite(ts) || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) {
-    return false;
+    return { ok: false, code: 'timestamp_expired' };
   }
-  if (!/^[a-f0-9]{16,64}$/i.test(nonce)) return false;
+  if (!/^[a-f0-9]{16,64}$/i.test(nonce)) {
+    return { ok: false, code: 'invalid_nonce' };
+  }
 
   const sigHex = sigRaw.startsWith('sha256=') ? sigRaw.slice(7).trim() : sigRaw.trim();
-  if (!/^[a-f0-9]{64}$/i.test(sigHex)) return false;
+  if (!/^[a-f0-9]{64}$/i.test(sigHex)) {
+    return { ok: false, code: 'invalid_signature_format' };
+  }
 
   const encoder = new TextEncoder();
   const key = await globalThis.crypto.subtle.importKey(
@@ -187,5 +200,16 @@ export async function verifyObservatoryHmacHeaders(
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
-  return timingSafeHexEqual(sigHex.toLowerCase(), expectedHex.toLowerCase());
+  if (!timingSafeHexEqual(sigHex.toLowerCase(), expectedHex.toLowerCase())) {
+    return { ok: false, code: 'signature_mismatch' };
+  }
+  return { ok: true };
+}
+
+export async function verifyObservatoryHmacHeaders(
+  headers: Headers,
+  secret: string | undefined
+): Promise<boolean> {
+  const res = await verifyObservatoryHmacHeadersDetailed(headers, secret);
+  return res.ok;
 }

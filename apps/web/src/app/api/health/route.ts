@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyObservatoryHmacHeaders } from '@wending/utils';
+import { verifyObservatoryHmacHeadersDetailed } from '@wending/utils';
 
 export async function GET(request: NextRequest) {
   const hasSignature = request.headers.has('x-observatory-signature');
 
   if (hasSignature) {
-    const authorized = await verifyObservatoryHmacHeaders(
+    const auth = await verifyObservatoryHmacHeadersDetailed(
       request.headers,
       process.env.OBSERVATORY_SERVICE_SECRET_WEB || process.env.OBSERVATORY_SERVICE_SECRET
     );
-    if (!authorized) {
-      return NextResponse.json({ status: 'error', error: 'Unauthorized' }, { status: 401 });
+    if (!auth.ok) {
+      return NextResponse.json(
+        { status: 'error', code: auth.code, error: 'Unauthorized' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     return NextResponse.json(
